@@ -1,5 +1,5 @@
 module Knight
-  $_FUNCS: Hash[String, __todo__]
+  FUNCTIONS: Hash[String, __todo__]
   # Used to represent functions and their arguments within Knight.
   class Ast < Value
     @func: __todo__

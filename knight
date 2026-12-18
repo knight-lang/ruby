@@ -1,9 +1,30 @@
 #!/usr/bin/env ruby
-require_relative 'lib/knight'
+require 'optparse'
 
-if $*.length != 2 || !%w[-e -f].include?($*.first)
-	abort "usage: #$0 (-e 'program' | -f file)"
+OPTIONS = {
+	require: []
+}
+
+OptParse.new do |op|
+	op.on '-e', '--expression PROGRAM', 'The program string to run'
+	op.on '-f', '--file FILE', 'The file to execute'
+	op.on '-r', '--require=FILE' do |file|
+		OPTIONS[:require] << file
+	end
+
+	op.parse! into: OPTIONS
+
+	if OPTIONS[:expression].nil? == OPTIONS[:file].nil?
+		op.abort "exactly one of -e or -f must be given"
+	end
 end
 
-program = $*.shift == '-e' ? $*.shift : File.read($*.shift)
-Knight.run(program)
+require_relative 'lib/knight'
+
+# Load all `-r` required files
+OPTIONS[:require].each do |file|
+	Knight.run File.read(file)
+end
+
+# Execute the program now
+Knight.run OPTIONS[:file] ? File.read(OPTIONS[:file]) : OPTIONS[:expression]

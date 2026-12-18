@@ -1,6 +1,3 @@
-require_relative 'options'
-require_relative 'env'
-
 require_relative 'error'
 require_relative 'value'
 require_relative 'literal'
@@ -13,7 +10,7 @@ require_relative 'stream'
 require_relative 'string'
 require_relative 'variable'
 
-require_relative 'exts/list_literal'
+# require_relative 'exts/list_literal'
 
 module Knight
   module_function

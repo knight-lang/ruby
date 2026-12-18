@@ -1,5 +1,5 @@
 module Knight
-  $_FUNCS = {}
+  FUNCTIONS = {}
 
   # Used to represent functions and their arguments within Knight.
   class Ast < Value
@@ -12,7 +12,7 @@ module Knight
     # all the arguments could be parsed, a `ParseError` is raised.
     def self.parse(stream)
       name = stream.peek or return
-      func = $_FUNCS[name] or return
+      func = FUNCTIONS[name] or return
       stream.matches(/\G([A-Z]+|.)/)
 
       args = [] #: Array[Value]
@@ -43,25 +43,25 @@ module Knight
   #
   # If no name is supplied, it will use the upper-case version of the
   # first letter of the function's name.
-  __skip__ = def register(which=nil, name) # TODO
-    $_FUNCS[which || name[0].upcase] = method(name)
+  __skip__ = def register(name, &block)
+    FUNCTIONS[name[0].upcase] = block
   end
 
   # Reads a single line from stdin.
-  register def prompt
-    line = gets&.sub(/\r?\n?\z/, '') or return Null.new
-    Str.new line
+  register :PROMPT do
+    line = gets&.sub(/\r?\n?\z/, '')
+    line ? Str.new(line) : Null.new
   end
 
-  register def random
-    # Returns a random number from 0 through 0xffff_ffff.
+  # Returns a random number from 0 through 0xffff_ffff
+  register :RANDOM do
     Int.new(
       rand 0..0xffff_ffff #: Integer
     )
   end
 
-  register def eval_(text)
-    # Evaluates `text` as Knight code, returning its result.
+  # Evaluates `text` as Knight code, returning its result.
+  register :EVAL do |text|
     value = Value.parse Stream.new text.to_s
 
     value.nil? and raise ParseError, 'Nothing to parse.'
@@ -69,46 +69,46 @@ module Knight
   end
 
   # Simply returns its argument, unevaluated.
-  register def block(blk)
+  register :BLOCK do |blk|
     blk
   end
 
-  register def call(blk)
-    # Executes the return value of a `block`.
+  # Executes the return value of a `block`.
+  register :CALL do |blk|
     blk.run.run
   end
 
-  register '`', def system_(cmd)
+  # Runs a shell command
+  register :` do |cmd|
     Str.new `#{cmd}`
   end
 
   # Quits with the given status code.
-  register def quit_(code)
+  register :QUIT do |code|
     exit code.to_i
   end
 
   # Negates its argument.
-  register '!', def not_(arg)
+  register :! do |arg|
     Boolean.new !arg.truthy?
   end
 
   # Gets the length of its argument.
-  register def length(arg)
+  register :LENGTH do |arg|
     Int.new arg.to_a.length
   end
 
   # Dumps a debug representation of `arg` and returns `arg`.
-  register def dump(arg)
+  register :DUMP do |arg|
     print (arg = arg.run).inspect
-
-    return arg
+    arg
   end
 
   # Prints `arg` to stdout with a trailing newline.
   #
   # If `arg` ends with a `\\`, the newline is omitted and the slash is
   # removed.
-  register def output(arg)
+  register :OUTPUT do |arg|
     s = arg.to_s
 
     if s.end_with?('\\')
@@ -121,15 +121,15 @@ module Knight
   end
 
   # Returns `arg` numerically negated
-  register '~', def negate(arg)
+  register :~ do |arg|
     Int.new -arg.to_i
   end
 
-  register ',', def box(arg)
+  register :',' do |arg|
     List.new [arg.run]
   end
 
-  register '[', def head(arg)
+  register :'[' do |arg|
     if (arg = arg.run).is_a? Str
       Str.new arg.to_s[0]
     else
@@ -137,7 +137,7 @@ module Knight
     end
   end
 
-  register ']', def tail(arg)
+  register :']' do |arg|
     if (arg = arg.run).is_a? Str
       Str.new arg.to_s[1..]
     else
@@ -145,7 +145,7 @@ module Knight
     end
   end
 
-  register def ascii(arg)
+  register :ASCII do |arg|
     if (arg = arg.run).is_a? Int
       Str.new arg.to_i.chr
     else
@@ -153,52 +153,53 @@ module Knight
     end
   end
 
-  register '+', def add(lhs, rhs)
+  # Adds `lhs` to `rhs`.
+  register :+ do |lhs, rhs|
     lhs.run + rhs.run
   end
 
   # Subtracts `rhs` from `lhs`.
-  register '-', def sub(lhs, rhs)
+  register :- do |lhs, rhs|
     lhs.run - rhs.run
   end
 
   # Multiplies `lhs` by `rhs`.
-  register '*', def mul(lhs, rhs)
+  register :* do |lhs, rhs|
     lhs.run * rhs.run
   end
 
   # Divides `lhs` by `rhs`.
-  register '/', def div(lhs, rhs)
+  register :/ do |lhs, rhs|
     lhs.run / rhs.run
   end
 
   # Modulos `lhs` by `rhs`.
-  register '%', def mod(lhs, rhs)
+  register :% do |lhs, rhs|
     lhs.run % rhs.run
   end
 
   # Exponentiates `lhs` by `rhs`.
-  register '^', def pow(lhs, rhs)
+  register :^ do |lhs, rhs|
     lhs.run ** rhs.run
   end
 
   # Checks to see if `lhs` is less than `rhs`.
-  register '<', def lth(lhs, rhs)
+  register :< do |lhs, rhs|
     Boolean.new lhs.run < rhs.run
   end
 
   # Checks to see if `lhs` is greater than `rhs`.
-  register '>', def gth(lhs, rhs)
+  register :> do |lhs, rhs|
     Boolean.new lhs.run > rhs.run
   end
 
   # Checks to see if `lhs` is equal to `rhs`.
-  register '?', def eql(lhs, rhs)
+  register :'?' do |lhs, rhs|
     Boolean.new lhs.run == rhs.run
   end
 
   # Returns `lhs` if its falsey, otherwise `rhs`.
-  register '&', def and_(lhs, rhs)
+  register :& do |lhs, rhs|
     if (lhs = lhs.run).truthy?
       rhs.run
     else
@@ -207,7 +208,7 @@ module Knight
   end
 
   # Returns `lhs` if its truthy, otherwise `rhs`.
-  register '|', def or_(lhs, rhs)
+  register :| do |lhs, rhs|
     if (lhs = lhs.run).truthy?
       lhs
     else
@@ -216,13 +217,13 @@ module Knight
   end
 
   # Simply executes `lhs`, then `rhs`, then returns `rhs`.
-  register ';', def then_(lhs, rhs)
+  register :';' do |lhs, rhs|
     lhs.run
     rhs.run
   end
 
   # Executes `body` while `cond` is truthy.
-  register def while_(cond, body)
+  register :WHILE do |cond, body|
     body.run while cond.truthy?
     Null.new
   end
@@ -230,13 +231,13 @@ module Knight
   # Assigns `value` to `name`, where `name` must be an `Variable`.
   #
   # Returns `value`.
-  register '=', def assign(name, value)
+  register :'=' do |name, value|
     name.assign (value=value.run)
     value
   end
 
   # Executes and returns `iftrue` or `iffalse` based on `cond`.
-  register def if_(cond, iftrue, iffalse)
+  register :IF do |cond, iftrue, iffalse|
     if cond.truthy?
       iftrue.run
     else
@@ -244,7 +245,7 @@ module Knight
     end
   end
 
-  register def get(text, start, amnt)
+  register :GET do |text, start, amnt|
     # Fetches the specified substring from `text`.
     collection = text.run
     start = start.to_i
@@ -257,7 +258,7 @@ module Knight
     end
   end
 
-  register def set(text, start, amnt, repl)
+  register :SET do |text, start, amnt, repl|
     # Returns a new string with the specified substring replaced.
     collection = text.run
     start = start.to_i
