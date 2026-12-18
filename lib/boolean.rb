@@ -41,13 +41,5 @@ module Knight
       return nil unless defined? other.truthy?
       to_i <=> (other.truthy? ? 1 : 0)
     end
-
-    ##
-    # Extensions
-    ##
-    Knight.options.boolean_functions? and begin
-      def +(other) = Boolean.new(truthy? || other.truthy?)
-      def *(other) = Boolean.new(truthy? && other.truthy?)
-    end
   end
 end
